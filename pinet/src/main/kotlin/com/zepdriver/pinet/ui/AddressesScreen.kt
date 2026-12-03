@@ -262,14 +262,15 @@ private fun DhcpServerTab(ui: SessionUi, data: PiData, vm: PiNetViewModel) {
         }
         SectionCard(stringResource(R.string.dhcp_settings)) {
             Hint(stringResource(if (existing == null) R.string.dhcp_unset else R.string.dhcp_set))
-            DhcpFields(form, subnet)
+            DhcpFields(form, subnet, withRange = target != null)
             HorizontalDivider()
             Hint(stringResource(R.string.dhcp_restart_hint))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    enabled = ui.busy == null && form.valid(subnet),
+                    enabled = ui.busy == null && (form.valid(subnet) || target == null && form.valid(null)),
                     onClick = {
-                        val config = form.toConfig()
+                        // The defaults carry no range (the Pi refuses one there).
+                        val config = form.toConfig().let { if (target == null) it.copy(rangeStart = null, rangeEnd = null) else it }
                         guard.run(risky) { vm.act(saveLabel) { it.setDhcpServer(target, config) } }
                     },
                 ) { Text(stringResource(R.string.save)) }

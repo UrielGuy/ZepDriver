@@ -1,0 +1,1 @@
+/usr/sbin/dnsmasq --conf-file=/dev/null --no-hosts --keep-in-foreground --bind-interfaces --except-interface=lo --clear-on-reload --strict-order --listen-address=10.77.0.1 --dhcp-range=10.77.0.10,10.77.0.254,60m --dhcp-leasefile=/var/lib/NetworkManager/dnsmasq-veth0.leases --pid-file=/run/nm-dnsmasq-veth0.pid --conf-dir=/etc/NetworkManager/dnsmasq-shared.d

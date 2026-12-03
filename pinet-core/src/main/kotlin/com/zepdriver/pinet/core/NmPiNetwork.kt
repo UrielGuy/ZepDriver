@@ -734,7 +734,7 @@ class NmPiNetwork(private val shell: Shell) : PiNetwork {
         )
     }
 
-    private companion object {
+    internal companion object {
         /** UTF-8 so names with accents come through; C so messages are in English and can be recognised. */
         const val NMCLI = "LC_ALL=C.UTF-8 nmcli"
         const val WIFI_TYPE = "802-11-wireless"

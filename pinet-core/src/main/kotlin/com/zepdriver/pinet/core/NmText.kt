@@ -83,7 +83,7 @@ internal object NmText {
             "Secrets were required" in text || "802-11-wireless-security.psk: property is invalid" in text ->
                 "the password was not accepted"
             "No network with SSID" in text -> "that network is not in range"
-            "not authorized" in text.lowercase() || "Not authorized" in text ->
+            "not authorized" in text.lowercase() ->
                 "this user may not change network settings (sudo is needed)"
             "NetworkManager is not running" in text -> "NetworkManager is not running on the Pi"
             "command not found" in text || "nmcli: not found" in text ->

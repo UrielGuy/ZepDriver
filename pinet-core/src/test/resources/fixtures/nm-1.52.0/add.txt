@@ -1,0 +1,1 @@
+Connection 'pinet-ap-wlan0' (c01a4ca4-61fb-467f-acca-14b8b8398dda) successfully added.

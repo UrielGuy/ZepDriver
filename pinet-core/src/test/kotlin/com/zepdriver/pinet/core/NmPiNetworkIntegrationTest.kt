@@ -84,6 +84,7 @@ class NmPiNetworkIntegrationTest {
         pi.portals().forEach { pi.removePortal(it.device) }
         pi.setDhcpServer(null, null)
         pi.setDhcpServer("veth0", null)
+        shell.exec("rm -f /var/lib/NetworkManager/dnsmasq-veth*.leases")
         sh("nmcli connection add type ethernet ifname veth0 con-name it-net0 ipv4.method disabled ipv6.method disabled")
         sh("nmcli connection add type ethernet ifname veth1 con-name it-net1 ipv4.method disabled ipv6.method disabled")
         sh("nmcli connection up it-net0 && nmcli connection up it-net1")
@@ -200,8 +201,10 @@ class NmPiNetworkIntegrationTest {
 
     @Test @Order(4)
     fun rangeIsExclusiveWhereNetworkManagerSupportsIt() {
+        // Forget earlier clients, or the four addresses may already be spoken for.
+        sh("nmcli connection down it-net0 && rm -f /var/lib/NetworkManager/dnsmasq-veth0.leases && nmcli connection up it-net0")
         pi.setDhcpServer("veth0", DhcpServerConfig("10.77.0.200", "10.77.0.203"))
-        val dnsmasq = sh("ps -eo args | grep '[d]nsmasq.*listen-address=10.77.0.1'")
+        val dnsmasq = sh("ps -eo args | grep '^/usr/sbin/dnsmasq.*listen-address=10.77.0.1'")
         val native = shell.exec("nmcli -g ipv4.shared-dhcp-range connection show it-net0")
         if (native.ok) {
             assertEquals("10.77.0.200,10.77.0.203", native.stdout.trim())
@@ -393,5 +396,38 @@ class NmPiNetworkIntegrationTest {
         Thread.sleep(4_000)
         assertEquals(listOf("172.31.99.3/24"), pi.devices().first { it.name == "mgmt0" }.ipv4)
         sh("nmcli connection modify uplink ipv4.addresses 172.31.99.2/24 && nmcli connection up uplink")
+    }
+
+    /**
+     * With PINET_IT_CAPTURE=<directory>, saves what the commands [NmPiNetwork]
+     * reads really print on this NetworkManager, as fixtures for [NmPiNetworkTest].
+     */
+    @Test @Order(9)
+    @EnabledIfEnvironmentVariable(named = "PINET_IT_CAPTURE", matches = ".+")
+    fun captureFixtures() {
+        val dir = File(System.getenv("PINET_IT_CAPTURE")).apply { mkdirs() }
+        fun save(name: String, text: String) = File(dir, name).writeText(text)
+        for (name in listOf("Café: \"Zep\" \\net", "pinet-ap-wlan0")) shell.exec("nmcli connection delete ${shQuote(name)}")
+        sh("nmcli connection modify it-net1 ipv4.method manual ipv4.addresses '192.168.9.2/24, 192.168.10.2/24' ipv4.gateway 192.168.9.1 ipv4.dns 1.1.1.1,8.8.8.8 && nmcli connection up it-net1")
+        sh("LC_ALL=C.UTF-8 nmcli connection add type wifi ifname wlan0 con-name ${shQuote("Café: \"Zep\" \\net")} ssid ${shQuote("Café: \"Zep\" \\net")} wifi-sec.key-mgmt wpa-psk wifi-sec.psk 'pass:word 1'")
+        val added = sh(
+            "LC_ALL=C.UTF-8 nmcli connection add type wifi ifname wlan0 con-name pinet-ap-wlan0 ssid 'Zep Car: 1' " +
+                "802-11-wireless.mode ap 802-11-wireless.band a 802-11-wireless.channel 44 802-11-wireless.hidden yes " +
+                "ipv4.method shared ipv4.addresses 192.168.50.1/24 wifi-sec.key-mgmt wpa-psk wifi-sec.psk 'desert: dust\\1'",
+        )
+        save("add.txt", added)
+        lease("c0")
+        Thread.sleep(1_000)
+        save("probe.txt", sh(NmPiNetwork.PROBE_COMMAND))
+        save("devices.txt", sh(NmPiNetwork.DEVICES_COMMAND))
+        save("profiles.txt", sh(NmPiNetwork.PROFILES_COMMAND))
+        save("ap.txt", sh("LC_ALL=C.UTF-8 nmcli -s -t -f ${NmPiNetwork.AP_FIELDS} connection show pinet-ap-wlan0"))
+        save("leases.txt", sh(NmPiNetwork.LEASES_COMMAND))
+        save("up-no-device.err", shell.exec("LC_ALL=C.UTF-8 nmcli --wait 45 connection up pinet-ap-wlan0 ifname wlan0").stderr)
+        save("delete-unknown.err", shell.exec("LC_ALL=C.UTF-8 nmcli connection delete 00000000-0000-0000-0000-000000000000").stderr)
+        save("disconnect-unknown.err", shell.exec("LC_ALL=C.UTF-8 nmcli device disconnect nosuch0").stderr)
+        save("native-range.txt", shell.exec("LC_ALL=C.UTF-8 nmcli -g ipv4.shared-dhcp-range connection show it-net0").let { "exit=${it.exitCode}\n${it.stdout}${it.stderr}" })
+        save("dnsmasq-args.txt", sh("ps -eo args | grep '^/usr/sbin/dnsmasq.*listen-address=10.77.0.1'"))
+        shell.exec("nmcli connection delete pinet-ap-wlan0 ${shQuote("Café: \"Zep\" \\net")}")
     }
 }

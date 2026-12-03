@@ -47,6 +47,8 @@ up() {
         mount -t proc proc "$root/proc"
         mount --rbind /dev "$root/dev" && mount --make-rslave "$root/dev"
         mount -t tmpfs tmpfs "$root/run"
+        # dnsmasq will not start without a resolv.conf; a chroot's is often a dangling link into /run.
+        [ -e "$root/etc/resolv.conf" ] || { rm -f "$root/etc/resolv.conf"; : > "$root/etc/resolv.conf"; }
     fi
     mkdir -p "$root/run/dbus" "$root/etc/NetworkManager/conf.d" "$root/usr/local/sbin"
     rm -f "$root/run/dbus/pid" "$root/run/dbus/system_bus_socket"

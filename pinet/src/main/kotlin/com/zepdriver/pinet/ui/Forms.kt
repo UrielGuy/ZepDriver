@@ -181,9 +181,12 @@ fun rememberDhcpForm(key: Any?, initial: DhcpServerConfig?) = DhcpForm(
     domain = rememberSaveable(key) { mutableStateOf(initial?.domain.orEmpty()) },
 )
 
-/** [subnet] is the Pi's address on the served network when known, to check the range against. */
+/**
+ * [subnet] is the Pi's address on the served network when known, to check the range against.
+ * [withRange] is false for the defaults shared by all networks: an address range only fits one.
+ */
 @Composable
-fun DhcpFields(form: DhcpForm, subnet: Cidr?) {
+fun DhcpFields(form: DhcpForm, subnet: Cidr?, withRange: Boolean = true) {
     val rangeError = when (form.rangeProblem(subnet)) {
         null -> null
         RangeProblem.NEED_BOTH -> stringResource(R.string.error_range_both)
@@ -191,21 +194,23 @@ fun DhcpFields(form: DhcpForm, subnet: Cidr?) {
         RangeProblem.START_AFTER_END -> stringResource(R.string.error_range_order)
         RangeProblem.OUTSIDE_SUBNET -> stringResource(R.string.error_range_subnet)
     }
-    TextInput(
-        value = form.start.value,
-        onValueChange = { form.start.value = it },
-        label = stringResource(R.string.field_range_start),
-        error = rangeError,
-        keyboard = KeyboardType.Uri,
-    )
-    TextInput(
-        value = form.end.value,
-        onValueChange = { form.end.value = it },
-        label = stringResource(R.string.field_range_end),
-        error = rangeError,
-        hint = stringResource(R.string.range_hint),
-        keyboard = KeyboardType.Uri,
-    )
+    if (withRange) {
+        TextInput(
+            value = form.start.value,
+            onValueChange = { form.start.value = it },
+            label = stringResource(R.string.field_range_start),
+            error = rangeError,
+            keyboard = KeyboardType.Uri,
+        )
+        TextInput(
+            value = form.end.value,
+            onValueChange = { form.end.value = it },
+            label = stringResource(R.string.field_range_end),
+            error = rangeError,
+            hint = stringResource(R.string.range_hint),
+            keyboard = KeyboardType.Uri,
+        )
+    }
     TextInput(
         value = form.lease.value,
         onValueChange = { form.lease.value = it },

@@ -154,8 +154,34 @@ addresses out again.
 
 ## What PiNet changes on the Pi
 
-<!-- To be filled in from the pinet-core implementation: which NetworkManager profiles and
-     configuration files are created, the captive portal service, and how to undo each. -->
+PiNet installs no program of its own for everyday use. It runs `nmcli` and friends over SSH
+and leaves these behind, all of which are safe to delete by hand:
+
+| What | Where | Undo |
+|---|---|---|
+| Wi-Fi networks you join | Ordinary NetworkManager profiles | "Forget" in the app, or `nmcli connection delete <name>` |
+| Access point | NetworkManager profile `pinet-ap-<device>` | "Forget" in the app, or `nmcli connection delete pinet-ap-wlan0` |
+| Address settings | The `ipv4.*` properties of the profile you edited | Set it back to "DHCP client" |
+| DHCP server defaults | `/etc/NetworkManager/dnsmasq-shared.d/pinet-dhcp.conf` | "Remove" in the app, or delete the file and restart the shared connection |
+| DHCP server, one device | `/etc/NetworkManager/dnsmasq-shared.d/pinet-dhcp-<device>.conf` (on NetworkManager 1.52+ also the profile's `ipv4.shared-dhcp-range`) | As above |
+| Captive portal | `/etc/pinet/portal/` (one `<device>.conf` each, and `pinet-portal.nft`), `/usr/local/lib/pinet/portal-redirect.py`, the service `pinet-portal.service`, and the nftables table `ip pinet_portal` | "Remove" in the app removes all of it when the last portal goes |
+
+The captive portal is the one place a small program runs on the Pi: a Python script
+(standard library only) that answers plain-HTTP requests from joining devices with a
+redirect to your app, and, with "answer all DNS names" on, answers their DNS queries too.
+It listens on ports from 47080 (HTTP) and 47053 (DNS); nftables steers port 80 and 53
+traffic arriving on that network to it. HTTPS is refused at once so phones show the
+sign-in page quickly. The portal needs `nft` and `python3`, both part of Raspberry Pi OS.
+
+Things to know:
+
+- On NetworkManager 1.42 (Bookworm) a custom DHCP range is preferred for new devices, but
+  NetworkManager's own range (.10 to .254) stays as overflow and cannot be switched off.
+  On 1.52 (Trixie) your range is the only one.
+- Saving DHCP or address settings restarts that connection, so devices on the access
+  point drop off for a moment and rejoin.
+- Starting an access point on the Pi's only Wi-Fi radio takes that radio off the network
+  it had joined.
 
 ## Limitations
 

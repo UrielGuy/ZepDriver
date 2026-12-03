@@ -20,9 +20,12 @@ package com.zepdriver.pinet.core
  *  - DNS servers and domain: `dhcp-option`; a tagged option beats an untagged
  *    one, which is what makes per-device settings win over the defaults.
  *
- * This works the same on NetworkManager 1.42 (Bookworm) and 1.52 (Trixie), so
- * 1.52's `ipv4.shared-dhcp-range` and `ipv4.shared-dhcp-lease-time` profile
- * properties are not used.
+ * This works the same on NetworkManager 1.42 (Bookworm) and 1.52 (Trixie), and
+ * the files are the one place the settings are kept and read back from.
+ * NetworkManager 1.52 added `ipv4.shared-dhcp-range` and
+ * `ipv4.shared-dhcp-lease-time` to profiles; [NmPiNetwork.setDhcpServer] copies
+ * the range into the former where it exists, purely to get rid of the overflow
+ * range described above, and leaves the latter alone.
  */
 internal object NmDhcpFiles {
     const val DIR = "/etc/NetworkManager/dnsmasq-shared.d"
