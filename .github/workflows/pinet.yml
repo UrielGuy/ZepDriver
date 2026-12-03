@@ -1,0 +1,70 @@
+name: PiNet CI
+
+# PiNet is a separate app in this repo (pinet/README.md): it manages a
+# Raspberry Pi's networking over SSH. Built only when its own files change.
+on:
+  push:
+    paths:
+      - "pinet/**"
+      - "pinet-core/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/pinet.yml"
+  pull_request:
+    paths:
+      - "pinet/**"
+      - "pinet-core/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/pinet.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pinet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: ./gradlew :pinet-core:test :pinet:testDebugUnitTest --stacktrace
+      - name: Build debug APK
+        run: ./gradlew :pinet:assembleDebug --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinet-debug-apk
+          path: pinet/build/outputs/apk/debug/*.apk
+      - name: Publish install link (pinet-latest pre-release)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp pinet/build/outputs/apk/debug/pinet-debug.apk pinet.apk
+          gh release delete pinet-latest --yes --cleanup-tag || true
+          gh release create pinet-latest pinet.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "PiNet — latest test build (#${GITHUB_RUN_NUMBER})" \
+            --notes "Debug build ${GITHUB_RUN_NUMBER} from \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::7}.
+
+          On your Android phone, tap **pinet.apk** below to download, then open it to install (allow installing from your browser if asked). Newer builds install over older ones. See pinet/README.md for preparing the Raspberry Pi."
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinet-test-reports
+          path: |
+            pinet-core/build/reports/tests/
+            pinet/build/reports/tests/
