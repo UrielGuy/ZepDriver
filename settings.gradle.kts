@@ -19,4 +19,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "ZepDriver"
 include(":core")
+// PiNet: a separate app that manages a Raspberry Pi's networking over SSH (pinet/README.md).
+include(":pinet-core")
 if (!skipApp) include(":app")
