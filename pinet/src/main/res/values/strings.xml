@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PiNet</string>
+
+    <!-- General -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="apply">Apply</string>
+    <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="remove">Remove</string>
+    <string name="forget">Forget</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="activate">Activate</string>
+    <string name="deactivate">Deactivate</string>
+    <string name="refresh">Refresh</string>
+    <string name="try_again">Try again</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="active">active</string>
+    <string name="inactive">not active</string>
+    <string name="warning">Warning</string>
+    <string name="error_title">The Pi refused</string>
+    <string name="done_format">Done: %1$s</string>
+    <string name="nothing_loaded">Nothing loaded yet. Pull down to refresh.</string>
+    <string name="status_waiting">Waiting</string>
+    <string name="status_working">In progress</string>
+    <string name="status_done">Done</string>
+    <string name="status_action">Needs attention</string>
+
+    <!-- Connect checklist -->
+    <string name="connect_title">Connect to the Pi</string>
+    <string name="step_link">USB link</string>
+    <string name="step_link_waiting">Plug the Pi into this phone: its USB gadget port, or a USB Ethernet adapter cabled to its Ethernet port.</string>
+    <string name="step_link_adapter">Adapter: %1$s</string>
+    <string name="step_link_ifaces">Network interface: %1$s</string>
+    <string name="step_tether">Ethernet tethering</string>
+    <string name="step_tether_on">On. This phone is %1$s on %2$s and gives the Pi its address.</string>
+    <string name="step_tether_client">Not needed: the Pi gave this phone the address %1$s on %2$s.</string>
+    <string name="tether_grace">Checking whether the Pi hands out addresses itself…</string>
+    <string name="tether_starting">Switching on Ethernet tethering…</string>
+    <string name="tether_need_access">PiNet can switch Ethernet tethering on for you. Android asks you to allow “Modify system settings” for PiNet once; come back here afterwards.</string>
+    <string name="tether_allow">Allow</string>
+    <string name="tether_open_settings">Open tethering settings</string>
+    <string name="tether_guided">Ethernet tethering is off. Turn on “Ethernet tethering” in the tethering settings (Network &amp; internet › Hotspot &amp; tethering), then come back; PiNet carries on by itself.</string>
+    <string name="tether_guided_16">From Android 16, only you can switch tethering on. Turn on “Ethernet tethering” in the tethering settings (Network &amp; internet › Hotspot &amp; tethering), then come back; PiNet carries on by itself.</string>
+    <string name="tether_unsupported">This Android version has no Ethernet tethering (it arrived in Android 11). The link still works if the Pi hands out addresses itself, or with the phone plugged into one of the Pi\'s USB host ports and “USB tethering” switched on.</string>
+    <string name="tether_stuck_hint">If the switch is greyed out, the phone has not recognised the adapter as Ethernet. If the Pi runs its own DHCP server on this cable, leave tethering off and wait for the phone to get an address.</string>
+    <string name="tether_usb0_hint">The phone named this adapter “usb0”. Before Android 15, tethering only works on adapters named “eth0”; give the Pi\'s USB gadget a fixed host address so it is named that (see the README).</string>
+    <string name="tether_failure">Automatic start: %1$s</string>
+    <string name="tether_stop">Turn tethering off</string>
+    <string name="step_find">Find the Pi</string>
+    <string name="find_searching">Looking for an SSH server on the link. The Pi needs a moment to take its address…</string>
+    <string name="find_several">Several machines answered. Choose the Pi.</string>
+    <string name="find_none">Nothing answered on the SSH port. Check that SSH is enabled on the Pi and that it has finished starting up.</string>
+    <string name="find_again">Search again</string>
+    <string name="step_sign_in">Sign in</string>
+    <string name="step_sign_in_waiting">Or type the Pi\'s address below.</string>
+
+    <!-- Sign in -->
+    <string name="sign_in_title">Sign in over SSH</string>
+    <string name="sign_in_hint">The address is filled in when the Pi is found on the cable. You can also type one, for a Pi reachable over Wi-Fi.</string>
+    <string name="field_host">Address or host name</string>
+    <string name="field_port">Port</string>
+    <string name="field_user">User name</string>
+    <string name="field_password">Password</string>
+    <string name="remember_password">Remember password</string>
+    <string name="remember_password_hint">Stored encrypted on this phone.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_text">Close the connection to this Pi?</string>
+    <string name="error_host">Enter the Pi\'s address, such as 192.168.1.20, or its host name.</string>
+    <string name="error_port">Enter a port from 1 to 65535.</string>
+    <string name="error_user">Enter the user name.</string>
+    <string name="error_auth">Wrong user name or password.</string>
+    <string name="error_host_key_rejected">Not connected: the server\'s key was not accepted.</string>
+    <string name="error_connect">Could not connect: %1$s</string>
+    <string name="demo_button">Demo mode</string>
+    <string name="demo_hint">Debug builds only: explore the screens against an imaginary Pi.</string>
+    <string name="demo_title">Demo Pi</string>
+
+    <!-- Host key -->
+    <string name="host_key_title">Different Pi at this address?</string>
+    <string name="host_key_text">The SSH server at %1$s shows a different key than the last time PiNet connected to this address. That is normal when another Pi is plugged in or the Pi was reinstalled, because addresses on the cable are reused. On a shared network it can also mean something is pretending to be the Pi.</string>
+    <string name="host_key_before">Key remembered</string>
+    <string name="host_key_now">Key shown now (%1$s)</string>
+    <string name="host_key_check">To compare, list the Pi\'s own keys on the Pi: ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub (or the rsa one).</string>
+    <string name="host_key_accept">Use the new key</string>
+
+    <!-- Connection lost -->
+    <string name="lost_title">Connection to the Pi lost</string>
+    <string name="lost_text">If you changed the link this app uses, the Pi may have a new address.</string>
+    <string name="reconnect">Reconnect</string>
+    <string name="reconnecting">Reconnecting…</string>
+    <string name="lost_start_over">Find it again</string>
+
+    <!-- Management link -->
+    <string name="mgmt_badge">This app\'s link</string>
+    <string name="mgmt_confirm_title">Change the link this app uses?</string>
+    <string name="mgmt_confirm_text">This may cut the app off from the Pi. If it does, you need another way in to undo it.</string>
+    <string name="mgmt_confirm_go">Change it anyway</string>
+    <string name="mgmt_edit_warning">This is the link the app reaches the Pi over. Changing it may cut the app off from the Pi.</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">Overview</string>
+    <string name="tab_wifi">Wi-Fi</string>
+    <string name="tab_ap">Hotspot</string>
+    <string name="tab_addresses">Addresses</string>
+    <string name="tab_portal">Portal</string>
+
+    <!-- Overview -->
+    <string name="overview_system">System</string>
+    <string name="overview_model">Model</string>
+    <string name="overview_os">System</string>
+    <string name="overview_nm">NetworkManager</string>
+    <string name="overview_nm_missing">not running</string>
+    <string name="overview_sudo">Root access</string>
+    <string name="overview_host_key">SSH host key</string>
+    <string name="overview_devices">Network devices</string>
+    <string name="overview_no_devices">No network devices reported.</string>
+    <string name="device_type">Type</string>
+    <string name="device_state">State</string>
+    <string name="device_connection">Connection</string>
+    <string name="device_mac">MAC</string>
+    <string name="device_ipv4">IPv4</string>
+    <string name="device_ipv6">IPv6</string>
+    <string name="ipv4_method">Addressing</string>
+    <string name="ipv4_settings">IPv4 settings</string>
+    <string name="type_wifi">Wi-Fi</string>
+    <string name="type_ethernet">Ethernet</string>
+    <string name="type_bridge">Bridge</string>
+    <string name="type_loopback">Loopback</string>
+    <string name="type_other">Other</string>
+
+    <!-- Wi-Fi -->
+    <string name="wifi_no_devices">The Pi has no Wi-Fi device.</string>
+    <string name="wifi_connected_to">Connected to %1$s</string>
+    <string name="wifi_not_connected">Not connected (%1$s)</string>
+    <string name="wifi_is_ap">Serving the access point %1$s</string>
+    <string name="wifi_ap_scan_hint">A radio that serves an access point may see few or no other networks.</string>
+    <string name="wifi_scan">Scan</string>
+    <string name="wifi_none_seen">No networks seen. Tap Scan.</string>
+    <string name="wifi_row_detail">%1$d%% · %2$s · channel %3$d · %4$s</string>
+    <string name="wifi_open">open</string>
+    <string name="wifi_in_use">Connected</string>
+    <string name="wifi_secured">Password needed</string>
+    <string name="wifi_hidden">Join a hidden network</string>
+    <string name="wifi_join_title">Join %1$s</string>
+    <string name="wifi_saved">Saved networks</string>
+    <string name="wifi_saved_password_hint">Saved on the Pi. Leave empty to use the saved password.</string>
+    <string name="wifi_hidden_password_hint">Leave empty for an open network.</string>
+    <string name="wifi_mgmt_warning">The app reaches the Pi over this Wi-Fi device. Joining another network will cut the app off.</string>
+    <string name="wifi_replaces_ap">%1$s is serving an access point, which stops when it joins a network.</string>
+    <string name="forget_title">Forget %1$s?</string>
+    <string name="forget_text">The saved network and its password are deleted from the Pi.</string>
+    <string name="band_24">2.4 GHz</string>
+    <string name="band_5">5 GHz</string>
+
+    <!-- Access point -->
+    <string name="ap_device">Wi-Fi device</string>
+    <string name="ap_running">Running: %1$s</string>
+    <string name="ap_stopped">Set up but stopped: %1$s</string>
+    <string name="ap_none">No access point on this device.</string>
+    <string name="ap_pi_address">The Pi is %1$s here.</string>
+    <string name="ap_settings">Access point</string>
+    <string name="ap_start">Start</string>
+    <string name="ap_update">Apply and restart</string>
+    <string name="ap_stop">Stop</string>
+    <string name="ap_clients">Connected clients</string>
+    <string name="ap_open_hint">Empty: an open network anyone can join.</string>
+    <string name="ap_password_hint">8 to 63 characters.</string>
+    <string name="ap_mgmt_warning">The app reaches the Pi over %1$s. Starting or stopping an access point on it cuts the app off; you would have to join the new access point to get back in.</string>
+    <string name="ap_client_warning">%1$s is the Pi\'s Wi-Fi connection to %2$s. Starting an access point on it takes the Pi off that network.</string>
+    <string name="ap_forget_title">Forget the access point?</string>
+    <string name="ap_forget_text">The access point on %1$s is stopped and its settings are deleted from the Pi.</string>
+    <string name="field_ssid">Network name (SSID)</string>
+    <string name="field_wifi_password">Wi-Fi password</string>
+    <string name="field_band">Band</string>
+    <string name="field_channel">Channel</string>
+    <string name="channel_hint">Empty lets the Pi choose.</string>
+    <string name="field_hidden">Hidden network</string>
+    <string name="field_autoconnect">Start again after a reboot</string>
+    <string name="field_pi_address">The Pi\'s address on this network</string>
+    <string name="pi_address_hint">Such as 192.168.50.1/24. Empty lets the Pi choose (10.42.x.1/24).</string>
+    <string name="error_ssid">1 to 32 characters.</string>
+    <string name="error_wifi_password">A Wi-Fi password has 8 to 63 characters.</string>
+    <string name="error_channel">Not a channel in this band.</string>
+
+    <!-- Addresses -->
+    <string name="addr_tab_connections">Connections</string>
+    <string name="addr_tab_dhcp">DHCP server</string>
+    <string name="addr_tab_leases">Leases</string>
+    <string name="addr_connections_hint">How each saved connection gets its IPv4 address. Tick several to give them the same setting together.</string>
+    <string name="addr_change_selected">Change selected (%1$d)</string>
+    <string name="addr_via">gateway %1$s</string>
+    <string name="addr_dns">DNS %1$s</string>
+    <string name="addr_same_address_hint">The same address is set on every selected connection.</string>
+    <string name="method_auto">DHCP client</string>
+    <string name="method_manual">Static</string>
+    <string name="method_shared">Shared</string>
+    <string name="method_disabled">Disabled</string>
+    <string name="method_link_local">Link-local</string>
+    <string name="method_auto_hint">The Pi asks the network for an address.</string>
+    <string name="method_manual_hint">The Pi uses the fixed address you give.</string>
+    <string name="method_shared_hint">The Pi is the gateway and DHCP server for this network and shares its other connections with it.</string>
+    <string name="method_disabled_hint">No IPv4 on this connection.</string>
+    <string name="field_address_cidr">Address / prefix</string>
+    <string name="field_gateway">Gateway</string>
+    <string name="field_dns">DNS</string>
+    <string name="dns_list_hint">Addresses separated by commas. Optional.</string>
+    <string name="error_required">Required.</string>
+    <string name="error_cidr">Write it as address/prefix, such as 192.168.50.1/24.</string>
+    <string name="error_ipv4">Not an IPv4 address.</string>
+    <string name="error_gateway_subnet">The gateway is outside this subnet.</string>
+    <string name="error_dns">Use IPv4 addresses separated by commas.</string>
+
+    <!-- DHCP server -->
+    <string name="dhcp_scope">Applies to</string>
+    <string name="dhcp_scope_all">All shared networks</string>
+    <string name="dhcp_scope_all_hint">Defaults for every network the Pi serves. Settings for one device win over these.</string>
+    <string name="dhcp_scope_device_hint">Only the shared network on this device.</string>
+    <string name="dhcp_no_served">No connection is in Shared mode right now, so the Pi is not serving DHCP anywhere. Settings saved here apply once one is.</string>
+    <string name="dhcp_settings">DHCP server settings</string>
+    <string name="dhcp_unset">Nothing set: NetworkManager\'s defaults are in use.</string>
+    <string name="dhcp_set">These settings are stored on the Pi.</string>
+    <string name="dhcp_restart_hint">Saving restarts the affected shared networks; their clients reconnect.</string>
+    <string name="dhcp_remove">Back to defaults</string>
+    <string name="field_range_start">First address handed out</string>
+    <string name="field_range_end">Last address handed out</string>
+    <string name="range_hint">Both, or leave both empty for the default range.</string>
+    <string name="field_lease">Lease time</string>
+    <string name="lease_hint">Such as 45m, 12h, 7d or infinite. Empty for the default.</string>
+    <string name="field_dns_servers">DNS servers for clients</string>
+    <string name="dns_servers_hint">Empty: the Pi itself answers.</string>
+    <string name="field_domain">Search domain</string>
+    <string name="error_range_both">Give both ends of the range.</string>
+    <string name="error_range_order">The first address is after the last.</string>
+    <string name="error_range_subnet">The range is outside the Pi\'s subnet on this device.</string>
+    <string name="error_lease">Use a number with m, h or d, or “infinite”.</string>
+    <string name="error_domain">Not a domain name.</string>
+    <string name="leases_title">Current leases</string>
+    <string name="leases_none">No clients have a lease.</string>
+    <string name="lease_expires">until %1$s</string>
+    <string name="lease_never">no end</string>
+
+    <!-- Captive portal -->
+    <string name="portal_intro">A captive portal sends everyone who joins a network served by the Pi to your web app on the Pi.</string>
+    <string name="portal_no_served">No device is serving a network. Start an access point, or set a connection to Shared, first.</string>
+    <string name="portal_not_served">not serving a network now</string>
+    <string name="portal_off">No portal.</string>
+    <string name="portal_on">Clients are sent to</string>
+    <string name="portal_url_unknown">port %1$d, path %2$s</string>
+    <string name="portal_dns_all">Every DNS name is answered with the Pi.</string>
+    <string name="portal_dns_untouched">DNS is left alone; only plain HTTP is redirected.</string>
+    <string name="portal_enable">Set up</string>
+    <string name="portal_set_selected">Set up on selected (%1$d)</string>
+    <string name="portal_remove_selected">Remove from selected</string>
+    <string name="portal_dialog_title">Portal on %1$s</string>
+    <string name="field_portal_port">Port of your web app</string>
+    <string name="portal_port_hint">The port your app listens on, on the Pi.</string>
+    <string name="field_portal_path">Path</string>
+    <string name="field_catch_all">Answer all DNS names</string>
+    <string name="catch_all_hint">The portal appears even without internet; clients reach nothing else by name.</string>
+    <string name="error_path">Start with “/”, without spaces.</string>
+
+    <!-- Quick setup -->
+    <string name="quick_title">Quick setup</string>
+    <string name="quick_open">Quick setup: hotspot, DHCP and portal together</string>
+    <string name="quick_intro">Sets up an access point, its DHCP server and a captive portal on one device, in that order. Switch off the parts you do not want.</string>
+    <string name="quick_ap">Access point</string>
+    <string name="quick_dhcp">DHCP server settings</string>
+    <string name="quick_dhcp_hint">Off keeps the defaults.</string>
+    <string name="quick_portal">Captive portal</string>
+    <string name="quick_run">Set up</string>
+    <string name="quick_results">Progress</string>
+
+    <!-- What a change is called while it runs and when it is done -->
+    <string name="action_disconnect_device">Disconnect %1$s</string>
+    <string name="action_join">Join %1$s on %2$s</string>
+    <string name="action_forget">Forget %1$s</string>
+    <string name="action_activate">Activate %1$s</string>
+    <string name="action_deactivate">Deactivate %1$s</string>
+    <string name="action_ap_start">Start access point %1$s on %2$s</string>
+    <string name="action_ap_stop">Stop the access point on %1$s</string>
+    <string name="action_ap_forget">Forget the access point on %1$s</string>
+    <string name="action_ipv4_one">Change addressing of %1$s</string>
+    <plurals name="action_ipv4_many">
+        <item quantity="one">Change addressing of %1$d connection</item>
+        <item quantity="other">Change addressing of %1$d connections</item>
+    </plurals>
+    <string name="action_dhcp_save">Save DHCP settings for %1$s</string>
+    <string name="action_dhcp_remove">Remove DHCP settings for %1$s</string>
+    <string name="action_portal_set">Set up the portal on %1$s</string>
+    <string name="action_portal_remove">Remove the portal from %1$s</string>
+</resources>

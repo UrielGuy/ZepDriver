@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  USB devices that are network adapters, so plugging one in offers to open PiNet.
+  Android matches class/subclass/protocol against the device descriptor and against
+  every interface (frameworks/base UsbDeviceFilter.matches). Numbers are decimal.
+  Keep in step with link/UsbNet.kt, which classifies devices while the app is open.
+-->
+<resources>
+    <!-- CDC Communications (2): ECM (6), EEM (12), NCM (13). A Pi in gadget mode is one of these. -->
+    <usb-device class="2" subclass="6" />
+    <usb-device class="2" subclass="12" />
+    <usb-device class="2" subclass="13" />
+    <!-- RNDIS in its three common disguises: CDC ACM with vendor protocol (2/2/255),
+         Wireless Controller (224/1/3), Miscellaneous (239/4/1). -->
+    <usb-device class="2" subclass="2" protocol="255" />
+    <usb-device class="224" subclass="1" protocol="3" />
+    <usb-device class="239" subclass="4" protocol="1" />
+    <!-- Linux gadget drivers: NetChip 0x0525 Ethernet gadget (0xa4a1 CDC, 0xa4a2 RNDIS),
+         Linux Foundation 0x1d6b multifunction composite gadget (0x0104). -->
+    <usb-device vendor-id="1317" product-id="42145" />
+    <usb-device vendor-id="1317" product-id="42146" />
+    <usb-device vendor-id="7531" product-id="260" />
+    <!-- USB Ethernet adapters with vendor-specific interfaces.
+         ASIX 0x0b95 (AX88772/AX88178/AX88179). -->
+    <usb-device vendor-id="2965" />
+    <!-- Realtek 0x0bda: RTL8152 (0x8152), RTL8153 (0x8153), RTL8155 (0x8155), RTL8156 (0x8156). -->
+    <usb-device vendor-id="3034" product-id="33106" />
+    <usb-device vendor-id="3034" product-id="33107" />
+    <usb-device vendor-id="3034" product-id="33109" />
+    <usb-device vendor-id="3034" product-id="33110" />
+    <!-- Microchip/SMSC 0x0424: LAN7500 (0x7500), LAN7800 (0x7800), LAN7850 (0x7850),
+         LAN9500 (0x9500), LAN9512/9514 (0xec00). -->
+    <usb-device vendor-id="1060" product-id="29952" />
+    <usb-device vendor-id="1060" product-id="30720" />
+    <usb-device vendor-id="1060" product-id="30800" />
+    <usb-device vendor-id="1060" product-id="38144" />
+    <usb-device vendor-id="1060" product-id="60416" />
+</resources>

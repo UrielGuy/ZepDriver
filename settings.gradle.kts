@@ -22,3 +22,4 @@ include(":core")
 // PiNet: a separate app that manages a Raspberry Pi's networking over SSH (pinet/README.md).
 include(":pinet-core")
 if (!skipApp) include(":app")
+if (!skipApp) include(":pinet")
