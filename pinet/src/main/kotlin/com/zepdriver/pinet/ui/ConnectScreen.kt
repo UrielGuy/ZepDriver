@@ -46,7 +46,7 @@ import com.zepdriver.pinet.vm.TetherPhase
 /** The way in: a checklist from cable to signed in, with the remedy for each step that sticks. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConnectScreen(vm: PiNetViewModel) {
+fun ConnectScreen(vm: PiNetViewModel, onManageCredentials: () -> Unit) {
     val ui by vm.connect.collectAsStateWithLifecycle()
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
         ScreenColumn(Modifier.padding(padding).consumeWindowInsets(padding)) {
@@ -62,6 +62,9 @@ fun ConnectScreen(vm: PiNetViewModel) {
                 }
             }
             SignInCard(ui, vm)
+            OutlinedButton(onClick = onManageCredentials, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cred_manage))
+            }
             if (BuildConfig.DEBUG) {
                 OutlinedButton(onClick = vm::startDemo, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.demo_button))
@@ -220,15 +223,41 @@ private fun SignInCard(ui: ConnectUi, vm: PiNetViewModel) {
             onCheckedChange = vm::setRemember,
             hint = stringResource(R.string.remember_password_hint),
         )
+        SwitchRow(
+            label = stringResource(R.string.add_to_library),
+            checked = ui.addToLibrary,
+            onCheckedChange = vm::setAddToLibrary,
+            hint = stringResource(R.string.add_to_library_hint),
+        )
         ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        if (ui.signingIn) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.signing_in), Modifier.weight(1f))
-                TextButton(onClick = vm::cancelSignIn) { Text(stringResource(R.string.cancel)) }
+        val autoTry = ui.autoTry
+        when {
+            autoTry != null -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.auto_try_running, autoTry.label, autoTry.index, autoTry.total),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = vm::cancelAutoTry) { Text(stringResource(R.string.auto_try_skip)) }
+                }
             }
-        } else {
-            Button(onClick = vm::signIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_in)) }
+            ui.signingIn -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.signing_in), Modifier.weight(1f))
+                    TextButton(onClick = vm::cancelSignIn) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+            else -> {
+                Button(onClick = vm::signIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_in)) }
+                if (ui.host.isNotBlank()) {
+                    TextButton(onClick = vm::tryLibrary, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.auto_try_button))
+                    }
+                }
+            }
         }
     }
 }

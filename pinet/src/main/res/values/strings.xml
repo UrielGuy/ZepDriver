@@ -71,6 +71,8 @@
     <string name="field_password">Password</string>
     <string name="remember_password">Remember password</string>
     <string name="remember_password_hint">Stored encrypted on this phone.</string>
+    <string name="add_to_library">Add to saved credentials</string>
+    <string name="add_to_library_hint">Tried automatically the next time a Pi is found.</string>
     <string name="sign_in">Sign in</string>
     <string name="signing_in">Signing in…</string>
     <string name="sign_out">Sign out</string>
@@ -84,6 +86,28 @@
     <string name="demo_button">Demo mode</string>
     <string name="demo_hint">Debug builds only: explore the screens against an imaginary Pi.</string>
     <string name="demo_title">Demo Pi</string>
+
+    <!-- Saved credentials (the library of logins tried automatically) -->
+    <string name="cred_manage">Saved credentials</string>
+    <string name="cred_title">Saved credentials</string>
+    <string name="cred_intro">When a Pi is found, these logins are tried for you — the ones you added first, then the built-in defaults — before you are asked to sign in. Turn off any you don\'t want tried.</string>
+    <string name="cred_autotry">Try these automatically</string>
+    <string name="cred_autotry_hint">When off, you always sign in by hand.</string>
+    <string name="cred_list_title">In the library</string>
+    <string name="cred_empty">No saved credentials.</string>
+    <string name="cred_builtin">Built-in default</string>
+    <string name="cred_user_format">User name: %1$s</string>
+    <string name="cred_add_title">Add credentials</string>
+    <string name="cred_add">Add</string>
+    <string name="cred_label">Label (optional)</string>
+    <string name="cred_delete">Delete</string>
+    <string name="cred_delete_text">Remove “%1$s” from the saved credentials?</string>
+    <string name="auto_try_running">Trying saved credentials: %1$s (%2$d of %3$d)…</string>
+    <string name="auto_try_skip">Skip</string>
+    <string name="auto_try_button">Try saved credentials</string>
+    <string name="auto_try_none">None of the saved credentials worked. Enter one below.</string>
+    <string name="auto_try_no_creds">No saved credentials to try. Add some, or sign in below.</string>
+    <string name="auto_try_key_changed">The Pi\'s key changed, so saved credentials weren\'t tried. Sign in below to review it.</string>
 
     <!-- Host key -->
     <string name="host_key_title">Different Pi at this address?</string>

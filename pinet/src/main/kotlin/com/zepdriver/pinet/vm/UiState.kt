@@ -35,7 +35,11 @@ data class ConnectUi(
     val user: String = "",
     val password: String = "",
     val remember: Boolean = false,
+    /** Add the typed credentials to the library on a successful sign-in. */
+    val addToLibrary: Boolean = false,
     val signingIn: Boolean = false,
+    /** Non-null while the saved credentials are being tried automatically. */
+    val autoTry: AutoTry? = null,
     val error: String? = null,
 ) {
     val steps: ConnectSteps
@@ -48,10 +52,19 @@ data class ConnectUi(
                 candidates = candidates.size,
                 scanning = scanning,
                 hostEntered = host.isNotBlank(),
-                signingIn = signingIn,
+                signingIn = signingIn || autoTry != null,
             ),
         )
 }
+
+/** Progress of the automatic sweep through the saved credentials. */
+data class AutoTry(val label: String, val index: Int, val total: Int)
+
+/** What the credential-library screen shows. */
+data class LibraryUi(
+    val entries: List<com.zepdriver.pinet.data.CredentialView> = emptyList(),
+    val autoTryEnabled: Boolean = true,
+)
 
 /** The server's key differs from the one remembered for this address. */
 data class HostKeyPrompt(val key: HostKey, val knownFingerprint: String)

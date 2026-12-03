@@ -146,6 +146,13 @@ is a checklist:
    Pi needs a moment to take its address). If several machines answer, pick one.
 4. **Sign in** – user name and password. *Remember password* is off by default; when on,
    the password is stored encrypted with a key held in the Android Keystore.
+   - **Saved credentials** – when a Pi is found, PiNet first tries a library of logins
+     automatically, so a Pi with a known login connects with no typing. The library ships
+     with the well-known factory defaults of common images (Raspberry Pi OS, DietPi, …),
+     each of which can be turned off, and you can add your own from the sign-in screen
+     (*Add to saved credentials*) or from *Saved credentials*. Added passwords are
+     encrypted the same way as a remembered password. Turn the whole sweep off, or manage
+     the entries, under *Saved credentials* on the connect screen.
 
 The first time PiNet meets an address it remembers the SSH host key shown. If a later
 connection to the same address shows a different key, PiNet shows both fingerprints and

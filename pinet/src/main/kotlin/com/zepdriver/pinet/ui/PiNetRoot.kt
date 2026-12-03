@@ -75,7 +75,16 @@ fun PiNetRoot(vm: PiNetViewModel) {
     PiNetTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val current = session
-            if (current == null) ConnectScreen(vm) else SessionScreen(vm, current)
+            if (current == null) {
+                var showLibrary by rememberSaveable { mutableStateOf(false) }
+                if (showLibrary) {
+                    CredentialLibraryScreen(vm, onBack = { showLibrary = false })
+                } else {
+                    ConnectScreen(vm, onManageCredentials = { showLibrary = true })
+                }
+            } else {
+                SessionScreen(vm, current)
+            }
         }
         prompt?.let { HostKeyDialog(it, vm::answerHostKey) }
     }

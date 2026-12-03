@@ -17,6 +17,7 @@ import com.zepdriver.pinet.core.PiCommandException
 import com.zepdriver.pinet.core.PiNetwork
 import com.zepdriver.pinet.core.SshTarget
 import com.zepdriver.pinet.core.WifiNetwork
+import com.zepdriver.pinet.data.CredentialLibrary
 import com.zepdriver.pinet.data.HostStore
 import com.zepdriver.pinet.data.PasswordVault
 import com.zepdriver.pinet.demo.FakePiNetwork
@@ -61,6 +62,7 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
     private val tethering = EthernetTethering(app)
     private val hosts = HostStore(app)
     private val vault = PasswordVault(app)
+    private val credentialLibrary = CredentialLibrary(app, vault)
     private val connector by lazy { PiNetDeps.sshConnector() }
     private val scanner by lazy { PiNetDeps.subnetScanner() }
 
@@ -68,6 +70,9 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
         ConnectUi(tetherAbility = tethering.ability, user = hosts.lastUserAnywhere().orEmpty()),
     )
     val connect: StateFlow<ConnectUi> = _connect
+
+    private val _library = MutableStateFlow(readLibrary())
+    val library: StateFlow<LibraryUi> = _library
 
     private val _session = MutableStateFlow<SessionUi?>(null)
     val session: StateFlow<SessionUi?> = _session
@@ -85,6 +90,8 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
     private var scanKey: List<String> = emptyList()
     private var scanJob: Job? = null
     private var signInJob: Job? = null
+    private var autoTryJob: Job? = null
+    private val autoTriedHosts = mutableSetOf<String>()
     @Volatile private var pendingHostKeyAnswer: CompletableDeferred<Boolean>? = null
 
     init {
@@ -238,23 +245,34 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
             val user = if (userEdited && state.user.isNotBlank()) state.user else hosts.lastUser(host) ?: state.user
             state.copy(host = host, user = user, error = null)
         }
-        fillSavedPassword()
+        fillSavedPasswordThenAutoTry()
     }
 
-    private fun fillSavedPassword() {
+    /**
+     * Fills the remembered password for this host and user when there is one; when there is
+     * not, tries the saved-credential library automatically ([maybeAutoTry]).
+     */
+    private fun fillSavedPasswordThenAutoTry() {
         val state = _connect.value
-        val port = state.port.toIntOrNull() ?: return
-        if (state.host.isBlank() || state.user.isBlank()) return
-        val account = PasswordVault.account(state.user.trim(), state.host.trim(), port)
+        val port = state.port.toIntOrNull()
+        val account = if (port != null && state.host.isNotBlank() && state.user.isNotBlank()) {
+            PasswordVault.account(state.user.trim(), state.host.trim(), port)
+        } else {
+            null
+        }
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { vault.load(account) } ?: return@launch
-            _connect.update {
-                // Only if the form still shows the account the password belongs to.
-                if (PasswordVault.account(it.user.trim(), it.host.trim(), it.port.toIntOrNull() ?: -1) == account && it.password.isEmpty()) {
-                    it.copy(password = saved, remember = true)
-                } else {
-                    it
+            val saved = account?.let { withContext(Dispatchers.IO) { vault.load(it) } }
+            if (saved != null) {
+                _connect.update {
+                    // Only if the form still shows the account the password belongs to.
+                    if (PasswordVault.account(it.user.trim(), it.host.trim(), it.port.toIntOrNull() ?: -1) == account && it.password.isEmpty()) {
+                        it.copy(password = saved, remember = true)
+                    } else {
+                        it
+                    }
                 }
+            } else {
+                maybeAutoTry()
             }
         }
     }
@@ -263,6 +281,7 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setHost(value: String) {
         hostEdited = true
+        cancelAutoTry()
         _connect.update { it.copy(host = value, error = null) }
     }
 
@@ -276,18 +295,25 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setUser(value: String) {
         userEdited = true
+        cancelAutoTry()
         _connect.update { it.copy(user = value, error = null) }
     }
 
-    fun userEntered() = fillSavedPassword()
+    fun userEntered() = fillSavedPasswordThenAutoTry()
 
-    fun setPassword(value: String) = _connect.update { it.copy(password = value, error = null) }
+    fun setPassword(value: String) {
+        cancelAutoTry()
+        _connect.update { it.copy(password = value, error = null) }
+    }
 
     fun setRemember(value: Boolean) = _connect.update { it.copy(remember = value) }
+
+    fun setAddToLibrary(value: Boolean) = _connect.update { it.copy(addToLibrary = value) }
 
     fun signIn() {
         val state = _connect.value
         if (state.signingIn) return
+        cancelAutoTry()
         val host = state.host.trim()
         val user = state.user.trim()
         val error = when {
@@ -309,11 +335,13 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
                 val account = PasswordVault.account(user, host, target.port)
                 withContext(Dispatchers.IO) {
                     if (state.remember) vault.save(account, state.password) else vault.forget(account)
+                    if (state.addToLibrary) credentialLibrary.add(user, state.password, null)
                 }
+                if (state.addToLibrary) refreshLibrary()
                 scanJob?.cancel()
                 adopt(opened)
                 // The password stays only in the session (for reconnecting), not in the form.
-                _connect.update { it.copy(password = "", scanning = false) }
+                _connect.update { it.copy(password = "", scanning = false, addToLibrary = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -332,14 +360,125 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
         signInJob?.cancel()
     }
 
+    // ---- Automatic credential sweep ----
+
+    /** Tries the saved credentials automatically; called once per host when a Pi is found. */
+    private fun maybeAutoTry() = startAutoTry(force = false)
+
+    /** "Try saved credentials": run the sweep even if it ran already or is turned off. */
+    fun tryLibrary() = startAutoTry(force = true)
+
+    fun cancelAutoTry() {
+        autoTryJob?.cancel()
+        autoTryJob = null
+        _connect.update { it.copy(autoTry = null) }
+    }
+
+    private fun startAutoTry(force: Boolean) {
+        if (piSession != null) return
+        val state = _connect.value
+        if (state.signingIn || state.autoTry != null) return
+        val host = state.host.trim()
+        if (!isHostOrAddress(host) || !isPort(state.port)) {
+            if (force) _connect.update { it.copy(error = string(R.string.error_host)) }
+            return
+        }
+        val port = state.port.toInt()
+        val key = "$host:$port"
+        if (!force) {
+            if (!credentialLibrary.autoTryEnabled) return
+            // Don't hijack a sign-in the user is typing, or one with a remembered password ready.
+            if (userEdited || state.password.isNotEmpty()) return
+            if (key in autoTriedHosts) return
+        }
+        autoTriedHosts.add(key)
+        autoTryJob = viewModelScope.launch {
+            val creds = withContext(Dispatchers.IO) { credentialLibrary.credentialsToTry() }
+            if (creds.isEmpty()) {
+                if (force) _connect.update { it.copy(error = string(R.string.auto_try_no_creds)) }
+                return@launch
+            }
+            try {
+                for ((index, cred) in creds.withIndex()) {
+                    if (!isActive) return@launch
+                    _connect.update { it.copy(autoTry = AutoTry(cred.display, index + 1, creds.size), error = null) }
+                    val target = SshTarget(host, port, cred.username, cred.password)
+                    val opened = try {
+                        open(target, promptOnChange = false)
+                    } catch (e: AuthFailedException) {
+                        continue // Wrong login; try the next one.
+                    } catch (e: HostKeyRejectedException) {
+                        // The key changed. Stop, and let the manual sign-in show the dialog.
+                        _connect.update { it.copy(error = string(R.string.auto_try_key_changed)) }
+                        return@launch
+                    } catch (e: IOException) {
+                        // Unreachable or a protocol fault: no point trying more credentials.
+                        _connect.update { it.copy(error = describe(e)) }
+                        return@launch
+                    } catch (e: RuntimeException) {
+                        _connect.update { it.copy(error = string(R.string.error_connect, e.toString())) }
+                        return@launch
+                    }
+                    // One worked.
+                    hosts.rememberSignIn(host, cred.username)
+                    scanJob?.cancel()
+                    adopt(opened)
+                    _connect.update { it.copy(password = "", scanning = false, autoTry = null) }
+                    return@launch
+                }
+                // None worked: hand over to the manual form.
+                _connect.update { it.copy(error = string(R.string.auto_try_none)) }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                _connect.update { it.copy(autoTry = null) }
+            }
+        }
+    }
+
+    // ---- Credential library ----
+
+    private fun readLibrary() = LibraryUi(credentialLibrary.view(), credentialLibrary.autoTryEnabled)
+
+    private fun refreshLibrary() {
+        _library.value = readLibrary()
+    }
+
+    fun addCredential(username: String, password: String, label: String?) {
+        if (username.isBlank()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { credentialLibrary.add(username.trim(), password, label?.trim()?.ifEmpty { null }) }
+            refreshLibrary()
+        }
+    }
+
+    fun removeCredential(id: String) {
+        credentialLibrary.remove(id)
+        refreshLibrary()
+    }
+
+    fun setCredentialEnabled(id: String, enabled: Boolean) {
+        credentialLibrary.setEnabled(id, enabled)
+        refreshLibrary()
+    }
+
+    fun setAutoTryEnabled(enabled: Boolean) {
+        credentialLibrary.autoTryEnabled = enabled
+        refreshLibrary()
+    }
+
     private fun describe(e: IOException): String = when (e) {
         is AuthFailedException -> string(R.string.error_auth)
         is HostKeyRejectedException -> string(R.string.error_host_key_rejected)
         else -> string(R.string.error_connect, e.message ?: e.javaClass.simpleName)
     }
 
-    /** Opens an SSH session. Throws the connector's IOExceptions. */
-    private suspend fun open(target: SshTarget): PiSession = withContext(Dispatchers.IO) {
+    /**
+     * Opens an SSH session. Throws the connector's IOExceptions. When [promptOnChange] is false
+     * (the automatic credential sweep), a changed host key is rejected without a dialog, so the
+     * sweep does not interrupt the user; the manual sign-in then surfaces it.
+     */
+    private suspend fun open(target: SshTarget, promptOnChange: Boolean = true): PiSession = withContext(Dispatchers.IO) {
         val hostId = "${target.host}:${target.port}"
         var fingerprint: String? = null
         var asked = false
@@ -350,7 +489,9 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
                 // Trust on first use.
                 null -> true.also { hosts.saveFingerprint(hostId, key.fingerprint) }
                 key.fingerprint -> true
-                else -> {
+                else -> if (!promptOnChange) {
+                    false
+                } else {
                     asked = true
                     askAboutChangedKey(key, known).also { accepted ->
                         if (accepted) hosts.saveFingerprint(hostId, key.fingerprint)
