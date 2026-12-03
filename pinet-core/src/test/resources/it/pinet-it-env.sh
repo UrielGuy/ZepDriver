@@ -7,6 +7,12 @@
 #   pinet-it-env.sh up [ROOT]    ROOT defaults to /
 #   pinet-it-env.sh down
 #
+# With PINET_IT_SSH_USER and PINET_IT_SSH_PASSWORD set, `up` also makes that
+# (non-root) user inside ROOT, lets it sudo with its password, asked for every
+# time, and runs ROOT's sshd on the Pi side of one more veth pair, ssh0, whose
+# other end stays in this namespace: the tests can then log in to
+# 172.31.98.2 port 22 the way the app does. ROOT needs openssh-server and sudo.
+#
 # Needs root, and wipes ROOT's saved NetworkManager profiles: only run it in a
 # throwaway container. There is no systemd in such a sandbox, so `up` also installs
 # systemctl-shim.sh as /usr/local/sbin/systemctl inside ROOT.
@@ -22,6 +28,15 @@ down() {
     pkill -f portal-redirect.py 2>/dev/null
     ip netns del pi 2>/dev/null
     ip netns del cl 2>/dev/null
+    ip link del pinet-it-ssh 2>/dev/null
+    if [ -s $state/ssh-user ]; then
+        user=$(cat $state/ssh-user)
+        in_old="chroot $old"
+        [ "$old" = / ] && in_old=
+        $in_old pkill -u "$user" 2>/dev/null
+        $in_old userdel -r "$user" 2>/dev/null
+        rm -f "$old/etc/sudoers.d/pinet-it"
+    fi
     if [ "$old" != / ]; then
         for m in dev proc run; do umount -R -l "$old/$m" 2>/dev/null; done
     fi
@@ -87,6 +102,25 @@ CONF
     done
     ip netns exec pi $in_root nmcli connection add type ethernet ifname mgmt0 con-name uplink \
         ipv4.method manual ipv4.addresses 172.31.99.2/24 ipv6.method disabled >/dev/null
+    if [ -n "${PINET_IT_SSH_USER:-}" ]; then
+        ip link add pinet-it-ssh type veth peer name ssh0 netns pi
+        ip addr add 172.31.98.1/24 dev pinet-it-ssh
+        ip link set pinet-it-ssh up
+        ip netns exec pi $in_root nmcli connection add type ethernet ifname ssh0 con-name sshlink \
+            ipv4.method manual ipv4.addresses 172.31.98.2/24 ipv6.method disabled >/dev/null
+        echo "$PINET_IT_SSH_USER" > $state/ssh-user
+        $in_root useradd -m -s /bin/sh "$PINET_IT_SSH_USER"
+        echo "$PINET_IT_SSH_USER:$PINET_IT_SSH_PASSWORD" | $in_root chpasswd
+        # No cached credentials: every sudo has to ask, as the first one after login does.
+        printf '%s ALL=(ALL:ALL) ALL\nDefaults:%s timestamp_timeout=0\n' "$PINET_IT_SSH_USER" "$PINET_IT_SSH_USER" \
+            > "$root/etc/sudoers.d/pinet-it"
+        chmod 440 "$root/etc/sudoers.d/pinet-it"
+        mkdir -p "$root/run/sshd"
+        $in_root ssh-keygen -A >/dev/null
+        setsid ip netns exec pi $in_root /usr/sbin/sshd -D -e -p 22 -o UsePAM=no -o PasswordAuthentication=yes \
+            > $state/sshd.log 2>&1 &
+        echo $! > $state/sshd.pid
+    fi
     ip netns exec pi $in_root nmcli -t -f RUNNING,VERSION general
 }
 

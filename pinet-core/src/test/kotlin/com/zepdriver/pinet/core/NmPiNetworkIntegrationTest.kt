@@ -26,6 +26,11 @@ import kotlin.test.assertTrue
  *     sudo sh pinet-core/src/test/resources/it/pinet-it-env.sh up /srv/bookworm
  *     sudo PINET_IT=1 PINET_IT_ROOT=/srv/bookworm gradle :pinet-core:test --tests '*IntegrationTest'
  *
+ * By default [NmPiNetwork] gets a local root shell. To put the real SSH client,
+ * a password login and sudo in between, as in the app, bring the sandbox up
+ * with PINET_IT_SSH_USER and PINET_IT_SSH_PASSWORD set and add
+ * PINET_IT_SSH=user:password@172.31.98.2 to the test run.
+ *
  * ROOT is a root filesystem holding the NetworkManager to test (a debootstrap
  * chroot, or / for the host's own).
  *
@@ -41,9 +46,24 @@ class NmPiNetworkIntegrationTest {
     private val root = System.getenv("PINET_IT_ROOT") ?: "/"
     private val onPi = listOf("ip", "netns", "exec", "pi") + if (root == "/") emptyList() else listOf("chroot", root)
 
-    // The tests "log in" from 172.31.99.1 to the Pi's mgmt0 address.
-    private val shell = LocalShell(onPi, mapOf("SSH_CONNECTION" to "172.31.99.1 50000 172.31.99.2 22"))
-    private val pi = NmPiNetwork(shell)
+    /** Root on the Pi, for setting the scene and looking at the result behind [pi]'s back. */
+    private val admin = LocalShell(onPi, mapOf("SSH_CONNECTION" to "172.31.99.1 50000 172.31.99.2 22"))
+
+    // user:password@host[:port], to drive the Pi the way the app does: over a real SSH login, with sudo.
+    private val ssh: SshTarget? = System.getenv("PINET_IT_SSH")?.takeIf { it.isNotEmpty() }?.let {
+        val host = it.substringAfterLast('@')
+        val login = it.substringBeforeLast('@')
+        SshTarget(host.substringBefore(':'), host.substringAfter(':', "22").toInt(), login.substringBefore(':'), login.substringAfter(':'))
+    }
+
+    private fun connect(target: SshTarget): Shell = JschSshConnector().connect(target, { true })
+
+    // Without SSH the tests pretend to have logged in from 172.31.99.1 to the Pi's mgmt0 address.
+    private var shell: Shell = ssh?.let { connect(it) } ?: admin
+    private var pi = NmPiNetwork(shell)
+    private val managementDevice = if (ssh == null) "mgmt0" else "ssh0"
+    private val managementProfile = if (ssh == null) "uplink" else "sshlink"
+    private val managementNet = if (ssh == null) "172.31.99" else "172.31.98"
     private val client = LocalShell(listOf("ip", "netns", "exec", "cl"))
     private val udhcpcScript = File(javaClass.getResource("/it/udhcpc-print.sh")!!.toURI()).also { it.setExecutable(true) }
     // A different set of client MAC addresses on every run: dnsmasq remembers the ones it has served.
@@ -51,7 +71,7 @@ class NmPiNetworkIntegrationTest {
     private var macCounter = 0x10
 
     private fun sh(command: String): String {
-        val r = shell.exec(command)
+        val r = admin.exec(command)
         assertTrue(r.ok, "failed: $command\n${r.stderr}")
         return r.stdout
     }
@@ -79,12 +99,12 @@ class NmPiNetworkIntegrationTest {
     @BeforeAll
     fun createProfiles() {
         for (name in listOf("it-net0", "it-net1", "pinet-ap-wlan9", "it wifi: \"café\"", "Other AP")) {
-            shell.exec("nmcli connection delete ${shQuote(name)}")
+            admin.exec("nmcli connection delete ${shQuote(name)}")
         }
         pi.portals().forEach { pi.removePortal(it.device) }
         pi.setDhcpServer(null, null)
         pi.setDhcpServer("veth0", null)
-        shell.exec("rm -f /var/lib/NetworkManager/dnsmasq-veth*.leases")
+        admin.exec("rm -f /var/lib/NetworkManager/dnsmasq-veth*.leases")
         sh("nmcli connection add type ethernet ifname veth0 con-name it-net0 ipv4.method disabled ipv6.method disabled")
         sh("nmcli connection add type ethernet ifname veth1 con-name it-net1 ipv4.method disabled ipv6.method disabled")
         sh("nmcli connection up it-net0 && nmcli connection up it-net1")
@@ -92,11 +112,12 @@ class NmPiNetworkIntegrationTest {
 
     @AfterAll
     fun cleanUp() {
-        shell.exec("pkill -f 'http.server 80'")
+        admin.exec("pkill -f 'http.server 80'")
         pi.portals().forEach { pi.removePortal(it.device) }
         pi.setDhcpServer(null, null)
         pi.setDhcpServer("veth0", null)
-        shell.exec("nmcli connection delete it-net0 it-net1")
+        admin.exec("nmcli connection delete it-net0 it-net1")
+        if (shell !== admin) shell.close()
     }
 
     @Test @Order(1)
@@ -105,14 +126,14 @@ class NmPiNetworkIntegrationTest {
         println("probe: $info")
         assertNotNull(info.networkManagerVersion)
         assertTrue(info.sudoWorks)
-        assertEquals("mgmt0", info.managementDevice)
+        assertEquals(managementDevice, info.managementDevice)
         assertTrue(info.hostname.isNotEmpty() && info.os.isNotEmpty())
 
         val devices = pi.devices().associateBy { it.name }
         assertEquals(DeviceType.ETHERNET, devices.getValue("veth0").type)
         assertEquals("connected", devices.getValue("mgmt0").state)
         assertEquals(listOf("172.31.99.2/24"), devices.getValue("mgmt0").ipv4)
-        assertTrue(devices.getValue("mgmt0").isManagementLink)
+        assertEquals(listOf(managementDevice), devices.values.filter { it.isManagementLink }.map { it.name })
         assertFalse(devices.getValue("veth0").isManagementLink)
         assertEquals("it-net0", devices.getValue("veth0").connection)
         assertEquals(uuidOf("it-net0"), devices.getValue("veth0").connectionUuid)
@@ -205,7 +226,7 @@ class NmPiNetworkIntegrationTest {
         sh("nmcli connection down it-net0 && rm -f /var/lib/NetworkManager/dnsmasq-veth0.leases && nmcli connection up it-net0")
         pi.setDhcpServer("veth0", DhcpServerConfig("10.77.0.200", "10.77.0.203"))
         val dnsmasq = sh("ps -eo args | grep '^/usr/sbin/dnsmasq.*listen-address=10.77.0.1'")
-        val native = shell.exec("nmcli -g ipv4.shared-dhcp-range connection show it-net0")
+        val native = admin.exec("nmcli -g ipv4.shared-dhcp-range connection show it-net0")
         if (native.ok) {
             assertEquals("10.77.0.200,10.77.0.203", native.stdout.trim())
             assertContains(dnsmasq, "--dhcp-range=10.77.0.200,10.77.0.203,")
@@ -223,8 +244,8 @@ class NmPiNetworkIntegrationTest {
         val www = File(root, "tmp/pinet-it-www").apply { mkdirs() }
         File(www, "index.html").writeText("hello from the app\n")
         val inRoot = "/tmp/pinet-it-www"
-        shell.exec("cd $inRoot && setsid python3 -m http.server 8080 >/dev/null 2>&1 </dev/null &")
-        shell.exec("cd $inRoot && setsid python3 -m http.server 80 --bind 192.168.78.1 >/dev/null 2>&1 </dev/null &")
+        admin.exec("cd $inRoot && setsid python3 -m http.server 8080 >/dev/null 2>&1 </dev/null &")
+        admin.exec("cd $inRoot && setsid python3 -m http.server 80 --bind 192.168.78.1 >/dev/null 2>&1 </dev/null &")
 
         assertFailsWith<PiCommandException> { pi.setPortal(PortalConfig("mgmt0", 8080)) }
         assertEquals(emptyList(), pi.portals())
@@ -287,10 +308,10 @@ class NmPiNetworkIntegrationTest {
         pi.removePortal("veth1")
         assertEquals(emptyList(), pi.portals())
         assertFalse("pinet_portal" in sh("nft list ruleset"))
-        assertFalse(shell.exec("ls /etc/pinet /usr/local/lib/pinet /etc/systemd/system/pinet-portal.service").ok)
-        assertFalse(shell.exec("pgrep -f portal-redirect.py").ok)
+        assertFalse(admin.exec("ls /etc/pinet /usr/local/lib/pinet /etc/systemd/system/pinet-portal.service").ok)
+        assertFalse(admin.exec("pgrep -f portal-redirect.py").ok)
         client.exec("ip route del default")
-        shell.exec("pkill -f 'http.server 80'")
+        admin.exec("pkill -f 'http.server 80'")
     }
 
     @Test @Order(6)
@@ -386,16 +407,62 @@ class NmPiNetworkIntegrationTest {
 
     @Test @Order(8)
     fun changingTheManagementLinkIsDeferred() {
-        val uplink = uuidOf("uplink")
+        val profile = uuidOf(managementProfile)
+        fun address() = pi.devices().first { it.name == managementDevice }.ipv4
         val started = System.currentTimeMillis()
-        pi.setIpv4(listOf(uplink), Ipv4Config(Ipv4Method.MANUAL, "172.31.99.3/24"))
+        pi.setIpv4(listOf(profile), Ipv4Config(Ipv4Method.MANUAL, "$managementNet.3/24"))
         // Stored at once, applied a moment later, when the caller has had its answer.
-        assertTrue(System.currentTimeMillis() - started < 1_900, "the call waited for the change")
-        assertEquals("172.31.99.3/24", pi.connections().first { it.uuid == uplink }.ipv4.address)
-        assertEquals(listOf("172.31.99.2/24"), pi.devices().first { it.name == "mgmt0" }.ipv4)
-        Thread.sleep(4_000)
-        assertEquals(listOf("172.31.99.3/24"), pi.devices().first { it.name == "mgmt0" }.ipv4)
-        sh("nmcli connection modify uplink ipv4.addresses 172.31.99.2/24 && nmcli connection up uplink")
+        val took = System.currentTimeMillis() - started
+        println("setIpv4 on the management link returned after $took ms")
+        if (ssh == null) assertTrue(took < 1_900, "the call waited for the change")
+        assertEquals("$managementNet.3/24", NmPiNetwork(admin).connections().first { it.uuid == profile }.ipv4.address)
+        Thread.sleep(6_000)
+        assertEquals(listOf("$managementNet.3/24"), NmPiNetwork(admin).devices().first { it.name == managementDevice }.ipv4)
+        if (ssh != null) {
+            // The address the session ran over is gone and the session with it; the Pi answers at the new one.
+            assertFailsWith<java.io.IOException> { repeat(3) { shell.exec("true", timeoutMs = 5_000) } }
+            shell.close()
+            shell = connect(ssh.copy(host = "$managementNet.3"))
+            pi = NmPiNetwork(shell)
+            assertEquals(managementDevice, pi.probe().managementDevice)
+        }
+        assertEquals(listOf("$managementNet.3/24"), address())
+        sh("nmcli connection modify $managementProfile ipv4.addresses $managementNet.2/24 && nmcli connection up $managementProfile")
+        if (ssh != null) {
+            shell.close()
+            shell = connect(ssh)
+            pi = NmPiNetwork(shell)
+        }
+    }
+
+    /**
+     * The way Wi-Fi passwords travel, tried with the one kind of secret that
+     * works without a radio, an 802.1X password on a wired profile: through
+     * the shell's stdin (and sudo, over SSH) into `nmcli … passwd-file
+     * /dev/stdin`, from where NetworkManager must save it in the profile.
+     * Needs wpa_supplicant in ROOT; activation itself then times out, as
+     * nothing answers on the wire.
+     */
+    @Test @Order(10)
+    fun secretsGivenOnStdinAreSavedByNetworkManager() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(admin.exec("command -v wpa_supplicant").ok, "no wpa_supplicant")
+        admin.exec("mkdir -p /run/wpa_supplicant; setsid wpa_supplicant -u -s -O /run/wpa_supplicant >/dev/null 2>&1 </dev/null &")
+        try {
+            Thread.sleep(1_500)
+            admin.exec("nmcli connection delete it-dot1x")
+            sh("nmcli connection add type ethernet ifname veth1 con-name it-dot1x autoconnect no ipv4.method disabled ipv6.method disabled 802-1x.eap md5 802-1x.identity bob")
+            val uuid = uuidOf("it-dot1x")
+            val secret = "it's: a \"secret\" #1 ☀"
+            val up = shell.exec(
+                "LC_ALL=C.UTF-8 nmcli --wait 4 connection up $uuid ifname 'veth1' passwd-file /dev/stdin",
+                sudo = true, stdin = "802-1x.identity:bob\n802-1x.password:$secret\n", timeoutMs = 20_000,
+            )
+            println("802.1X activation with nobody answering: ${up.stderr.trim()}")
+            assertFalse("Secrets were required" in up.stderr, up.stderr)
+            assertEquals("802-1x.password:$secret\n", sh("LC_ALL=C.UTF-8 nmcli -s -t -f 802-1x.password connection show $uuid"))
+        } finally {
+            admin.exec("nmcli connection delete it-dot1x; pkill wpa_supplicant")
+        }
     }
 
     /**
@@ -407,7 +474,7 @@ class NmPiNetworkIntegrationTest {
     fun captureFixtures() {
         val dir = File(System.getenv("PINET_IT_CAPTURE")).apply { mkdirs() }
         fun save(name: String, text: String) = File(dir, name).writeText(text)
-        for (name in listOf("Café: \"Zep\" \\net", "pinet-ap-wlan0")) shell.exec("nmcli connection delete ${shQuote(name)}")
+        for (name in listOf("Café: \"Zep\" \\net", "pinet-ap-wlan0")) admin.exec("nmcli connection delete ${shQuote(name)}")
         sh("nmcli connection modify it-net1 ipv4.method manual ipv4.addresses '192.168.9.2/24, 192.168.10.2/24' ipv4.gateway 192.168.9.1 ipv4.dns 1.1.1.1,8.8.8.8 && nmcli connection up it-net1")
         sh("LC_ALL=C.UTF-8 nmcli connection add type wifi ifname wlan0 con-name ${shQuote("Café: \"Zep\" \\net")} ssid ${shQuote("Café: \"Zep\" \\net")} wifi-sec.key-mgmt wpa-psk wifi-sec.psk 'pass:word 1'")
         val added = sh(
@@ -423,11 +490,11 @@ class NmPiNetworkIntegrationTest {
         save("profiles.txt", sh(NmPiNetwork.PROFILES_COMMAND))
         save("ap.txt", sh("LC_ALL=C.UTF-8 nmcli -s -t -f ${NmPiNetwork.AP_FIELDS} connection show pinet-ap-wlan0"))
         save("leases.txt", sh(NmPiNetwork.LEASES_COMMAND))
-        save("up-no-device.err", shell.exec("LC_ALL=C.UTF-8 nmcli --wait 45 connection up pinet-ap-wlan0 ifname wlan0").stderr)
-        save("delete-unknown.err", shell.exec("LC_ALL=C.UTF-8 nmcli connection delete 00000000-0000-0000-0000-000000000000").stderr)
-        save("disconnect-unknown.err", shell.exec("LC_ALL=C.UTF-8 nmcli device disconnect nosuch0").stderr)
-        save("native-range.txt", shell.exec("LC_ALL=C.UTF-8 nmcli -g ipv4.shared-dhcp-range connection show it-net0").let { "exit=${it.exitCode}\n${it.stdout}${it.stderr}" })
+        save("up-no-device.err", admin.exec("LC_ALL=C.UTF-8 nmcli --wait 45 connection up pinet-ap-wlan0 ifname wlan0").stderr)
+        save("delete-unknown.err", admin.exec("LC_ALL=C.UTF-8 nmcli connection delete 00000000-0000-0000-0000-000000000000").stderr)
+        save("disconnect-unknown.err", admin.exec("LC_ALL=C.UTF-8 nmcli device disconnect nosuch0").stderr)
+        save("native-range.txt", admin.exec("LC_ALL=C.UTF-8 nmcli -g ipv4.shared-dhcp-range connection show it-net0").let { "exit=${it.exitCode}\n${it.stdout}${it.stderr}" })
         save("dnsmasq-args.txt", sh("ps -eo args | grep '^/usr/sbin/dnsmasq.*listen-address=10.77.0.1'"))
-        shell.exec("nmcli connection delete pinet-ap-wlan0 ${shQuote("Café: \"Zep\" \\net")}")
+        admin.exec("nmcli connection delete pinet-ap-wlan0 ${shQuote("Café: \"Zep\" \\net")}")
     }
 }
