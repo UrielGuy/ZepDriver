@@ -126,6 +126,29 @@ build your own gadget with configfs, use ECM or NCM, not RNDIS only.
 - **Wi-Fi or any other network.** If the phone can already reach the Pi, type the Pi's
   address under *Sign in over SSH* and skip the cable steps.
 
+## No-tap connecting on Android 16
+
+On Android 16 no app may switch tethering on, and Ethernet tethering ends whenever the cable
+is unplugged. The one route that comes back by itself on every connection is the phone's own
+**USB tethering**, with the phone as the USB *device* and the Pi as the *host*:
+
+1. On the phone, turn on Developer options (Settings › About phone › tap *Build number* seven
+   times), then set Settings › System › Developer options › **Default USB configuration** to
+   **USB tethering**.
+2. Plug the phone into a USB data port of the Pi (a USB-A port on a Pi 3, 4 or 5; the data port
+   through an OTG adapter on a Pi Zero). The Pi needs no gadget setup for this, and it charges
+   the phone.
+3. Unlock the phone. Android brings USB tethering up on every connection while the phone is
+   unlocked (UsbDeviceManager reapplies the default "screen unlocked" USB functions on each
+   connect, and Tethering.java serves the port as soon as it is in tethering mode). The Pi's
+   NetworkManager takes an address on its new `usb0` interface by DHCP, and PiNet finds it.
+
+Limits: it only applies while the phone is unlocked, and while the setting is on the phone
+offers tethering to every computer it is plugged into, not only the Pi. The Pi needs the
+`rndis_host` and `cdc_ncm` drivers, which Raspberry Pi OS includes. This route does not fit a
+Pi in USB gadget mode or a USB-Ethernet adapter on the phone: there the phone is the USB host,
+and only Ethernet tethering applies.
+
 ## Connecting
 
 Open PiNet (or accept Android's offer to open it when the cable goes in). The first screen
@@ -141,7 +164,10 @@ is a checklist:
    - **Android 16 and later:** Android no longer lets ordinary apps switch tethering on.
      PiNet opens the tethering settings; turn on **Ethernet tethering** (Settings › Network
      & internet › Hotspot & tethering), come back, and PiNet carries on by itself.
-   - The switch only works while the adapter is plugged in.
+   - The switch only works while the adapter is plugged in, and Android switches Ethernet
+     tethering off by itself whenever the adapter goes away (Tethering.java,
+     `EthernetCallback.onUnavailable`), so it has to be switched on again after every replug.
+     See *No-tap connecting on Android 16* below for a way round that.
 3. **Find the Pi** – PiNet looks for an SSH server on the link for up to half a minute (the
    Pi needs a moment to take its address). If several machines answer, pick one.
 4. **Sign in** – user name and password. *Remember password* is off by default; when on,

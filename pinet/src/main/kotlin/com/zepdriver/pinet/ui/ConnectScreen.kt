@@ -147,6 +147,7 @@ private fun TetherStep(ui: ConnectUi, vm: PiNetViewModel) {
                         TextButton(onClick = vm::retryTethering) { Text(stringResource(R.string.try_again)) }
                     }
                 }
+                if (ui.tetherAbility == TetherAbility.SETTINGS_ONLY) Hint(stringResource(R.string.tether_auto_16_hint))
                 if (ui.link.ignoredUsbName) Hint(stringResource(R.string.tether_usb0_hint))
                 Hint(stringResource(R.string.tether_stuck_hint))
                 ui.tetherFailure?.let { Hint(stringResource(R.string.tether_failure, it)) }
