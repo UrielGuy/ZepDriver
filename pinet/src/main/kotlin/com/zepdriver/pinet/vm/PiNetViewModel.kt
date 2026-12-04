@@ -25,6 +25,7 @@ import com.zepdriver.pinet.demo.FakeShell
 import com.zepdriver.pinet.link.LinkMode
 import com.zepdriver.pinet.link.LinkMonitor
 import com.zepdriver.pinet.link.LinkState
+import com.zepdriver.pinet.session.Diagnostics
 import com.zepdriver.pinet.session.PiSession
 import com.zepdriver.pinet.tether.EthernetTethering
 import com.zepdriver.pinet.tether.TetherAbility
@@ -742,6 +743,36 @@ class PiNetViewModel(app: Application) : AndroidViewModel(app) {
     fun clearQuickSetup() = _session.update { it?.copy(quick = emptyList()) }
 
     fun dismissNotice() = _session.update { it?.copy(notice = null) }
+
+    /**
+     * Collects the diagnostics report: the Pi's raw output for what PiNet reads, after
+     * a summary of what the app made of it. Read-only on the Pi.
+     */
+    fun runDiagnostics() {
+        val current = piSession ?: return
+        val state = _session.value ?: return
+        if (state.diagnosticsRunning) return
+        viewModelScope.launch {
+            _session.update { it?.copy(diagnosticsRunning = true) }
+            val summary = Diagnostics.parsedSummary(state.data, state.wifi)
+            val raw = commandLock.withLock {
+                withContext(Dispatchers.IO) {
+                    try {
+                        val r = current.shell.exec(Diagnostics.COMMAND, sudo = true, timeoutMs = 120_000)
+                        r.stdout + (if (r.stderr.isBlank()) "" else "\n== stderr ==\n" + r.stderr)
+                    } catch (e: IOException) {
+                        "Could not run the checks: ${e.message ?: e.javaClass.simpleName}"
+                    } catch (e: RuntimeException) {
+                        "Could not run the checks: $e"
+                    }
+                }
+            }
+            val header = "PiNet diagnostics, ${state.title}\n\n"
+            _session.update { it?.copy(diagnosticsRunning = false, diagnostics = header + summary + "\n" + raw) }
+        }
+    }
+
+    fun dismissDiagnostics() = _session.update { it?.copy(diagnostics = null) }
 
     /** Signs in again with the credentials of this session. */
     fun reconnect() {

@@ -193,6 +193,7 @@ private fun SessionScreen(vm: PiNetViewModel, ui: SessionUi) {
             confirmButton = { TextButton(onClick = vm::dismissNotice) { Text(stringResource(R.string.ok)) } },
         )
     }
+    ui.diagnostics?.let { DiagnosticsDialog(it, vm::dismissDiagnostics) }
     if (confirmSignOut) {
         ConfirmDialog(
             title = stringResource(R.string.sign_out),

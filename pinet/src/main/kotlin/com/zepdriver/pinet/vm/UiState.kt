@@ -123,4 +123,7 @@ data class SessionUi(
     val notice: Notice? = null,
     val quick: List<QuickStep> = emptyList(),
     val quickRunning: Boolean = false,
+    /** The last diagnostics report, shown until dismissed. */
+    val diagnostics: String? = null,
+    val diagnosticsRunning: Boolean = false,
 )

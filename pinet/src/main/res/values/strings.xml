@@ -322,4 +322,10 @@
     <string name="action_dhcp_remove">Remove DHCP settings for %1$s</string>
     <string name="action_portal_set">Set up the portal on %1$s</string>
     <string name="action_portal_remove">Remove the portal from %1$s</string>
+    <!-- Diagnostics -->
+    <string name="diag_button">Diagnostics report</string>
+    <string name="diag_running">Collecting diagnostics…</string>
+    <string name="diag_title">PiNet diagnostics</string>
+    <string name="diag_copy">Copy</string>
+    <string name="diag_share">Share</string>
 </resources>

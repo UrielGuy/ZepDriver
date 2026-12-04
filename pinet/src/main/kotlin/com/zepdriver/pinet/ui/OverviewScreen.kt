@@ -64,6 +64,14 @@ fun OverviewScreen(ui: SessionUi, data: PiData, vm: PiNetViewModel, onQuickSetup
             Text(stringResource(R.string.quick_open))
         }
 
+        OutlinedButton(
+            onClick = vm::runDiagnostics,
+            enabled = !ui.diagnosticsRunning,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(if (ui.diagnosticsRunning) R.string.diag_running else R.string.diag_button))
+        }
+
         Text(stringResource(R.string.overview_devices), style = MaterialTheme.typography.titleMedium)
         if (data.devices.isEmpty()) Hint(stringResource(R.string.overview_no_devices))
         for (device in data.devices.filter { it.type != DeviceType.LOOPBACK }) {
